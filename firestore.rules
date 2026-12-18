@@ -1,0 +1,300 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net: Default-deny catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // =========================================================================
+    // Hardened Global Helpers
+    // =========================================================================
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isVerifiedOwner(userId) {
+      return isVerifiedUser() && request.auth.uid == userId;
+    }
+
+    function parentUserExists(userId) {
+      return exists(/databases/$(database)/documents/users/$(userId));
+    }
+
+    // =========================================================================
+    // Validation Blueprints
+    // =========================================================================
+
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'email', 'displayName', 'selectedDeviceModel', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'displayName', 'photoURL', 'selectedDeviceModel', 'createdAt', 'updatedAt'])
+        && data.uid is string && data.uid == request.auth.uid && data.uid == userId
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 254
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100
+        && (!('photoURL' in data) || (data.photoURL is string && data.photoURL.size() <= 512))
+        && data.selectedDeviceModel is string && data.selectedDeviceModel.size() >= 1 && data.selectedDeviceModel.size() <= 80
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAccessibilityMap(acc) {
+      return acc is map
+        && acc.keys().hasAll([
+          'talkBackEnabled', 'talkBackSpeechRate', 'fontScale', 'displayScale',
+          'boldText', 'highContrastText', 'colorCorrection', 'colorInversion',
+          'removeAnimations', 'largeMousePointer', 'touchHoldDelay', 'timeToActionSeconds',
+          'monoAudio', 'audioBalance', 'liveCaption', 'soundAmplifier', 'vibrationHaptics'
+        ])
+        && acc.keys().hasOnly([
+          'talkBackEnabled', 'talkBackSpeechRate', 'fontScale', 'displayScale',
+          'boldText', 'highContrastText', 'colorCorrection', 'colorInversion',
+          'removeAnimations', 'largeMousePointer', 'touchHoldDelay', 'timeToActionSeconds',
+          'monoAudio', 'audioBalance', 'liveCaption', 'soundAmplifier', 'vibrationHaptics'
+        ])
+        && acc.talkBackEnabled is bool
+        && acc.talkBackSpeechRate is number && acc.talkBackSpeechRate >= 0.5 && acc.talkBackSpeechRate <= 2.0
+        && acc.fontScale is number && acc.fontScale >= 0.85 && acc.fontScale <= 1.35
+        && acc.displayScale in ['small', 'default', 'large', 'largest']
+        && acc.boldText is bool
+        && acc.highContrastText is bool
+        && acc.colorCorrection in ['off', 'deuteranomaly', 'protanomaly', 'tritanomaly', 'grayscale']
+        && acc.colorInversion is bool
+        && acc.removeAnimations is bool
+        && acc.largeMousePointer is bool
+        && acc.touchHoldDelay in ['short', 'medium', 'long']
+        && acc.timeToActionSeconds is number && acc.timeToActionSeconds >= 0 && acc.timeToActionSeconds <= 120
+        && acc.monoAudio is bool
+        && acc.audioBalance is number && acc.audioBalance >= -100 && acc.audioBalance <= 100
+        && acc.liveCaption is bool
+        && acc.soundAmplifier is bool
+        && acc.vibrationHaptics is bool;
+    }
+
+    function isValidWellbeingMap(wb) {
+      return wb is map
+        && wb.keys().hasAll([
+          'targetDailyMinutes', 'bedtimeModeActive', 'bedtimeScheduleStart',
+          'bedtimeScheduleEnd', 'bedtimeGrayscale', 'bedtimeDND',
+          'focusModeActive', 'focusModeDistractingAppIds', 'focusModeTakeBreakMinutes'
+        ])
+        && wb.keys().hasOnly([
+          'targetDailyMinutes', 'bedtimeModeActive', 'bedtimeScheduleStart',
+          'bedtimeScheduleEnd', 'bedtimeGrayscale', 'bedtimeDND',
+          'focusModeActive', 'focusModeDistractingAppIds', 'focusModeTakeBreakMinutes'
+        ])
+        && wb.targetDailyMinutes is number && wb.targetDailyMinutes >= 15 && wb.targetDailyMinutes <= 1440
+        && wb.bedtimeModeActive is bool
+        && wb.bedtimeScheduleStart is string && wb.bedtimeScheduleStart.size() == 5
+        && wb.bedtimeScheduleEnd is string && wb.bedtimeScheduleEnd.size() == 5
+        && wb.bedtimeGrayscale is bool
+        && wb.bedtimeDND is bool
+        && wb.focusModeActive is bool
+        && wb.focusModeDistractingAppIds is list && wb.focusModeDistractingAppIds.size() <= 20
+        && (wb.focusModeDistractingAppIds.size() == 0 || wb.focusModeDistractingAppIds[0] is string)
+        && wb.focusModeTakeBreakMinutes is number && wb.focusModeTakeBreakMinutes >= 1 && wb.focusModeTakeBreakMinutes <= 120;
+    }
+
+    function isValidBatteryMap(bat) {
+      return bat is map
+        && bat.keys().hasAll(['batterySaverMode', 'adaptiveBattery', 'protectBatteryLimit'])
+        && bat.keys().hasOnly(['batterySaverMode', 'adaptiveBattery', 'protectBatteryLimit'])
+        && bat.batterySaverMode in ['off', 'standard', 'extreme']
+        && bat.adaptiveBattery is bool
+        && bat.protectBatteryLimit is bool;
+    }
+
+    function isValidHomeServerMap(srv) {
+      return srv is map
+        && srv.keys().hasAll(['httpPort', 'wakeLockActive', 'keepScreenDimmed', 'batteryOptimizationIgnored'])
+        && srv.keys().hasOnly(['httpPort', 'wakeLockActive', 'keepScreenDimmed', 'batteryOptimizationIgnored'])
+        && srv.httpPort is number && srv.httpPort >= 1024 && srv.httpPort <= 65535
+        && srv.wakeLockActive is bool
+        && srv.keepScreenDimmed is bool
+        && srv.batteryOptimizationIgnored is bool;
+    }
+
+    function isValidDeviceProfile(data, userId) {
+      return data.keys().hasAll(['ownerId', 'modelName', 'accessibility', 'wellbeing', 'battery', 'homeServer', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'modelName', 'accessibility', 'wellbeing', 'battery', 'homeServer', 'createdAt', 'updatedAt'])
+        && data.ownerId is string && data.ownerId == request.auth.uid && data.ownerId == userId
+        && data.modelName is string && data.modelName.size() >= 1 && data.modelName.size() <= 80
+        && isValidAccessibilityMap(data.accessibility)
+        && isValidWellbeingMap(data.wellbeing)
+        && isValidBatteryMap(data.battery)
+        && isValidHomeServerMap(data.homeServer)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPermissionsMap(perms) {
+      return perms is map
+        && perms.keys().hasAll(['camera', 'microphone', 'location', 'storage', 'notifications', 'contacts'])
+        && perms.keys().hasOnly(['camera', 'microphone', 'location', 'storage', 'notifications', 'contacts'])
+        && perms.camera is bool
+        && perms.microphone is bool
+        && perms.location is bool
+        && perms.storage is bool
+        && perms.notifications is bool
+        && perms.contacts is bool;
+    }
+
+    function isValidAppOverride(data, userId, appId) {
+      return data.keys().hasAll(['ownerId', 'appId', 'status', 'dataMb', 'cacheMb', 'batteryRestriction', 'dailyTimerMinutes', 'permissions', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'appId', 'status', 'dataMb', 'cacheMb', 'batteryRestriction', 'dailyTimerMinutes', 'permissions', 'createdAt', 'updatedAt'])
+        && data.ownerId is string && data.ownerId == request.auth.uid && data.ownerId == userId
+        && data.appId is string && data.appId == appId && data.appId.size() <= 64
+        && data.status in ['active', 'stopped', 'disabled']
+        && data.dataMb is number && data.dataMb >= 0 && data.dataMb <= 100000
+        && data.cacheMb is number && data.cacheMb >= 0 && data.cacheMb <= 100000
+        && data.batteryRestriction in ['unrestricted', 'optimized', 'restricted']
+        && data.dailyTimerMinutes is number && data.dailyTimerMinutes >= 0 && data.dailyTimerMinutes <= 1440
+        && isValidPermissionsMap(data.permissions)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidClonedRepo(data, userId) {
+      return data.keys().hasAll(['ownerId', 'name', 'url', 'branch', 'sizeMb', 'lastCommit', 'clonedAt', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'name', 'url', 'branch', 'sizeMb', 'lastCommit', 'clonedAt', 'createdAt', 'updatedAt'])
+        && data.ownerId is string && data.ownerId == request.auth.uid && data.ownerId == userId
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 100
+        && data.url is string && data.url.size() >= 8 && data.url.size() <= 300
+        && data.branch is string && data.branch.size() >= 1 && data.branch.size() <= 64
+        && data.sizeMb is number && data.sizeMb >= 0 && data.sizeMb <= 100000
+        && data.lastCommit is string && data.lastCommit.size() >= 1 && data.lastCommit.size() <= 200
+        && data.clonedAt is string && data.clonedAt.size() >= 1 && data.clonedAt.size() <= 64
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidHashVerification(data, userId) {
+      return data.keys().hasAll(['ownerId', 'fileName', 'fileSize', 'algorithm', 'computedHash', 'expectedHash', 'verifiedMatch', 'createdAt'])
+        && data.keys().hasOnly(['ownerId', 'fileName', 'fileSize', 'algorithm', 'computedHash', 'expectedHash', 'verifiedMatch', 'createdAt'])
+        && data.ownerId is string && data.ownerId == request.auth.uid && data.ownerId == userId
+        && data.fileName is string && data.fileName.size() >= 1 && data.fileName.size() <= 160
+        && data.fileSize is string && data.fileSize.size() >= 1 && data.fileSize.size() <= 32
+        && data.algorithm in ['SHA-256', 'SHA-1', 'SHA-512']
+        && data.computedHash is string && data.computedHash.size() >= 40 && data.computedHash.size() <= 128
+        && data.expectedHash is string && data.expectedHash.size() <= 128
+        && data.verifiedMatch is bool
+        && data.createdAt is timestamp;
+    }
+
+    // =========================================================================
+    // Collection Rules
+    // =========================================================================
+
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+      allow create: if isValidId(userId)
+        && isVerifiedOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId)
+        && isVerifiedOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'selectedDeviceModel', 'updatedAt']);
+      allow delete: if false;
+
+      match /deviceProfiles/{deviceId} {
+        allow get: if isValidId(userId) && isValidId(deviceId) && isOwner(userId) && parentUserExists(userId);
+        allow list: if isValidId(userId) && isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isValidId(userId) && isValidId(deviceId)
+          && isVerifiedOwner(userId)
+          && isValidDeviceProfile(incoming(), userId)
+          && parentUserExists(userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(userId) && isValidId(deviceId)
+          && isVerifiedOwner(userId)
+          && isValidDeviceProfile(incoming(), userId)
+          && parentUserExists(userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['modelName', 'accessibility', 'wellbeing', 'battery', 'homeServer', 'updatedAt']);
+        allow delete: if isValidId(userId) && isValidId(deviceId) && isVerifiedOwner(userId) && parentUserExists(userId);
+      }
+
+      match /appOverrides/{appId} {
+        allow get: if isValidId(userId) && isValidId(appId) && isOwner(userId) && parentUserExists(userId);
+        allow list: if isValidId(userId) && isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isValidId(userId) && isValidId(appId)
+          && isVerifiedOwner(userId)
+          && isValidAppOverride(incoming(), userId, appId)
+          && parentUserExists(userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(userId) && isValidId(appId)
+          && isVerifiedOwner(userId)
+          && isValidAppOverride(incoming(), userId, appId)
+          && parentUserExists(userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().appId == existing().appId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'dataMb', 'cacheMb', 'batteryRestriction', 'dailyTimerMinutes', 'permissions', 'updatedAt']);
+        allow delete: if isValidId(userId) && isValidId(appId) && isVerifiedOwner(userId) && parentUserExists(userId);
+      }
+
+      match /repositories/{repoId} {
+        allow get: if isValidId(userId) && isValidId(repoId) && isOwner(userId) && parentUserExists(userId);
+        allow list: if isValidId(userId) && isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isValidId(userId) && isValidId(repoId)
+          && isVerifiedOwner(userId)
+          && isValidClonedRepo(incoming(), userId)
+          && parentUserExists(userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(userId) && isValidId(repoId)
+          && isVerifiedOwner(userId)
+          && isValidClonedRepo(incoming(), userId)
+          && parentUserExists(userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['branch', 'sizeMb', 'lastCommit', 'clonedAt', 'updatedAt']);
+        allow delete: if isValidId(userId) && isValidId(repoId) && isVerifiedOwner(userId) && parentUserExists(userId);
+      }
+
+      match /hashVerifications/{verificationId} {
+        allow get: if isValidId(userId) && isValidId(verificationId) && isOwner(userId) && parentUserExists(userId);
+        allow list: if isValidId(userId) && isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isValidId(userId) && isValidId(verificationId)
+          && isVerifiedOwner(userId)
+          && isValidHashVerification(incoming(), userId)
+          && parentUserExists(userId)
+          && incoming().createdAt == request.time;
+        allow update: if false;
+        allow delete: if isValidId(userId) && isValidId(verificationId) && isVerifiedOwner(userId) && parentUserExists(userId);
+      }
+    }
+  }
+}

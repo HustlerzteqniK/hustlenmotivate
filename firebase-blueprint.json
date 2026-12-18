@@ -1,0 +1,253 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private user account profile containing Firebase Auth identity and display preferences.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 254
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "photoURL": {
+          "type": "string",
+          "maxLength": 512
+        },
+        "selectedDeviceModel": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "displayName", "selectedDeviceModel", "createdAt", "updatedAt"]
+    },
+    "DeviceProfileConfig": {
+      "title": "DeviceProfileConfig",
+      "description": "Persisted Android device configuration covering Accessibility, Digital Wellbeing, Battery, and Home Server flags.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "modelName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "accessibility": {
+          "type": "object",
+          "description": "Accessibility settings object"
+        },
+        "wellbeing": {
+          "type": "object",
+          "description": "Digital Wellbeing settings object"
+        },
+        "battery": {
+          "type": "object",
+          "description": "Battery saver and health limit flags"
+        },
+        "homeServer": {
+          "type": "object",
+          "description": "Home server daemon port and wake-lock preferences"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "modelName", "accessibility", "wellbeing", "battery", "homeServer", "createdAt", "updatedAt"]
+    },
+    "AppOverride": {
+      "title": "AppOverride",
+      "description": "Per-application runtime status, storage metrics, battery restriction, timer, and permission overrides.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "appId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "stopped", "disabled"]
+        },
+        "dataMb": {
+          "type": "number"
+        },
+        "cacheMb": {
+          "type": "number"
+        },
+        "batteryRestriction": {
+          "type": "string",
+          "enum": ["unrestricted", "optimized", "restricted"]
+        },
+        "dailyTimerMinutes": {
+          "type": "number"
+        },
+        "permissions": {
+          "type": "object"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "appId", "status", "dataMb", "cacheMb", "batteryRestriction", "dailyTimerMinutes", "permissions", "createdAt", "updatedAt"]
+    },
+    "ClonedRepository": {
+      "title": "ClonedRepository",
+      "description": "Git repository cloned into the Android Home Server local repository hub.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "url": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 300
+        },
+        "branch": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "sizeMb": {
+          "type": "number"
+        },
+        "lastCommit": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "clonedAt": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "name", "url", "branch", "sizeMb", "lastCommit", "clonedAt", "createdAt", "updatedAt"]
+    },
+    "HashVerificationRecord": {
+      "title": "HashVerificationRecord",
+      "description": "Saved cryptographic APK or binary checksum verification record.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "fileName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "fileSize": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "algorithm": {
+          "type": "string",
+          "enum": ["SHA-256", "SHA-1", "SHA-512"]
+        },
+        "computedHash": {
+          "type": "string",
+          "minLength": 40,
+          "maxLength": 128
+        },
+        "expectedHash": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "verifiedMatch": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "fileName", "fileSize", "algorithm", "computedHash", "expectedHash", "verifiedMatch", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user profile document isolated per authenticated UID."
+    },
+    "/users/{userId}/deviceProfiles/{deviceId}": {
+      "schema": { "$ref": "#/entities/DeviceProfileConfig" },
+      "description": "Device configuration snapshots owned by the user."
+    },
+    "/users/{userId}/appOverrides/{appId}": {
+      "schema": { "$ref": "#/entities/AppOverride" },
+      "description": "Per-app runtime state, permissions, timers, and battery restrictions owned by the user."
+    },
+    "/users/{userId}/repositories/{repoId}": {
+      "schema": { "$ref": "#/entities/ClonedRepository" },
+      "description": "Cloned git repositories saved to the user's repository hub."
+    },
+    "/users/{userId}/hashVerifications/{verificationId}": {
+      "schema": { "$ref": "#/entities/HashVerificationRecord" },
+      "description": "Cryptographic APK/file hash verification history owned by the user."
+    }
+  }
+}

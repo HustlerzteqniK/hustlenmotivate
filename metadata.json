@@ -1,0 +1,6 @@
+{
+  "name": "Android Device Settings & System Diagnostics",
+  "description": "Interactive Android OS settings explorer and diagnostics dashboard featuring Accessibility tools, Digital Wellbeing analytics, Battery consumption monitoring, and Application management controls.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
